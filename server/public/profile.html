@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Patient Profile</title>
+    <!-- adjust file name if your CSS is named differently -->
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Small inline fallback styling if you don't have style.css yet */
+        
+        body {
+            font-family: Arial, sans-serif;
+            background: #e9f3ff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+        
+        .profile-card {
+            background: #fff;
+            width: 360px;
+            padding: 22px;
+            border-radius: 16px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, .12);
+            text-align: center;
+        }
+        
+        .photo-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            overflow: hidden;
+            margin: 0 auto 12px;
+            cursor: pointer;
+            border: 3px solid #5b9bff;
+            display: flex;
+            align-items: center;
+            justify-content: center
+        }
+        
+        .photo-circle img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover
+        }
+        
+        .input-box {
+            text-align: left;
+            margin: 10px 0;
+        }
+        
+        .input-box label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 6px
+        }
+        
+        .input-box input,
+        .input-box select {
+            width: 100%;
+            padding: 9px;
+            border: 1px solid #cfcfcf;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        
+        .button-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 14px
+        }
+        
+        button {
+            flex: 1;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600
+        }
+        
+        .save-btn {
+            background: #4c88ff;
+            color: #fff
+        }
+        
+        .logout-btn {
+            background: #ff4c4c;
+            color: #fff
+        }
+        
+        .msg {
+            margin-top: 10px;
+            font-size: 14px
+        }
+    </style>
+</head>
+
+<body>
+    <div class="profile-card">
+        <h2>Patient Profile</h2>
+
+        <!-- photo upload -->
+        <label for="photoUpload" class="photo-circle" title="Click to choose photo">
+      <img id="previewPhoto" src="https://cdn-icons-png.flaticon.com/512/847/847969.png" alt="profile">
+    </label>
+        <input id="photoUpload" type="file" accept="image/*" style="display:none">
+
+        <form id="profileForm">
+            <div class="input-box">
+                <label for="name">Name</label>
+                <input id="name" name="name" type="text" placeholder="Enter name" required>
+            </div>
+
+            <div class="input-box">
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" placeholder="Enter email" required>
+            </div>
+
+            <div class="input-box">
+                <label for="age">Age</label>
+                <input id="age" name="age" type="number" min="0" placeholder="Enter age">
+            </div>
+
+            <div class="input-box">
+                <label for="gender">Gender</label>
+                <input id="gender" name="gender" type="text" placeholder="Male / Female / Other">
+            </div>
+
+            <div class="input-box">
+                <label for="contact">Contact</label>
+                <input id="contact" name="contact" type="tel" placeholder="Enter contact number">
+            </div>
+
+            <div class="input-box">
+                <label for="diagnosis">Parkinson's Diagnosis</label>
+                <select id="diagnosis" name="diagnosis">
+          <option value="">Select</option>
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+            </div>
+
+            <div class="button-row">
+                <button type="submit" class="save-btn">Save</button>
+                <button type="button" id="logoutBtn" class="logout-btn">Logout</button>
+            </div>
+
+            <div id="result" class="msg" role="status" aria-live="polite"></div>
+        </form>
+    </div>
+
+    <script>
+        // Elements
+        const upload = document.getElementById('photoUpload');
+        const preview = document.getElementById('previewPhoto');
+        const form = document.getElementById('profileForm');
+        const result = document.getElementById('result');
+        const logoutBtn = document.getElementById('logoutBtn');
+
+        // Open file chooser when clicking the circle
+        document.querySelector('.photo-circle').addEventListener('click', () => upload.click());
+
+        // Preview + store base64 of image
+        let photoBase64 = null;
+        upload.addEventListener('change', async() => {
+            const file = upload.files[0];
+            if (!file) return;
+            // preview
+            preview.src = URL.createObjectURL(file);
+            // convert to base64 (optional, small images only)
+            photoBase64 = await fileToBase64(file);
+        });
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result); // data:...;base64,...
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // Submit handler: send JSON to backend
+        form.addEventListener('submit', async(e) => {
+            e.preventDefault();
+            result.textContent = 'Saving...';
+
+            const payload = {
+                name: form.name.value.trim(),
+                email: form.email.value.trim(),
+                age: form.age.value ? Number(form.age.value) : undefined,
+                gender: form.gender.value.trim(),
+                contact: form.contact.value.trim(),
+                diagnosis: form.diagnosis.value,
+                photo: photoBase64 // can be null if not chosen
+            };
+
+            try {
+                const resp = await fetch('/profile/save', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!resp.ok) {
+                    const err = await resp.json().catch(() => ({
+                        error: 'Unknown error'
+                    }));
+                    throw new Error(err.error || resp.statusText);
+                }
+
+                const data = await resp.json();
+                result.style.color = 'green';
+                result.textContent = data.message || 'Profile saved successfully!';
+                form.reset();
+                preview.src = 'https://cdn-icons-png.flaticon.com/512/847/847969.png';
+                photoBase64 = null;
+
+            } catch (err) {
+                result.style.color = 'red';
+                result.textContent = 'Save failed: ' + err.message;
+                console.error(err);
+            }
+        });
+
+        // Logout / go to logout page (change path as needed)
+        logoutBtn.addEventListener('click', () => {
+            // If you have a logout page:
+            // window.location.href = 'logout.html';
+            // For now just clear the form:
+            form.reset();
+            preview.src = 'https://cdn-icons-png.flaticon.com/512/847/847969.png';
+            photoBase64 = null;
+            result.textContent = '';
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Patient Portal</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="profile-card">
+        <h2>Patient Login</h2>
+
+        <div class="input-box">
+            <label>Patient ID</label>
+            <input id="patientId" placeholder="Enter Patient ID">
+        </div>
+
+        <button class="save-btn" onclick="openProfile()">Open Profile</button>
+
+        <p class="msg"></p>
+    </div>
+
+    <script>
+        function openProfile() {
+            const id = document.getElementById("patientId").value;
+
+            if (!id) {
+                document.querySelector(".msg").innerText = "Enter patient ID!";
+                return;
+            }
+
+            localStorage.setItem("patientId", id);
+            window.location.href = "profile.html";
+        }
+    </script>
+
+</body>
+
+</html>
